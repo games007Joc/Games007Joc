@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mini Aventura 8bits</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', monospace;
+        }
+        #gameContainer {
+            text-align: center;
+            padding: 10px;
+        }
+        canvas {
+            border: 4px solid #0f0;
+            background: #000;
+            width: 100%;
+            max-width: 800px;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        #controles {
+            margin-top: 15px;
+            color: #0f0;
+            font-size: 16px;
+        }
+        button {
+            background: #000;
+            color: #0f0;
+            border: 2px solid #0f0;
+            font-size: 24px;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 0;
+            font-family: 'Courier New', monospace;
+            touch-action: manipulation;
+        }
+        button:active {
+            background: #0f0;
+            color: #000;
+        }
+        #mensaje {
+            color: #0f0;
+            font-size: 20px;
+            margin-top: 10px;
+            min-height: 30px;
+        }
+    </style>
+</head>
+<body>
+<div id="gameContainer">
+    <canvas id="juego" width="600" height="300"></canvas>
+    
+    <div id="controles">
+        <button id="izq">←</button>
+        <button id="der">→</button>
+        <button id="salto">↑ SALTAR</button>
+        <button id="reiniciar">↺</button>
+    </div>
+    
+    <div id="mensaje"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('juego');
+const ctx = canvas.getContext('2d');
+
+// Personaje
+let jugador = {
+    x: 50,
+    y: 200,
+    ancho: 20,
+    alto: 25,
+    velX: 0,
+    velY: 0,
+    color: '#0f0'
+};
+
+const gravedad = 0.5;
+const velocidad = 3;
+
+// Enemigo (NCP - No Player Character)
+let ncp = {
+    x: 250,
+    y: 215,
+    ancho: 20,
+    alto: 20,
+    color: '#f00',
+    activo: true
+};
+
+// Meta
+let meta = {
+    x: 500,
+    y: 200,
+    ancho: 20,
+    alto: 30,
+    color: '#ff0',
+    activa: true
+};
+
+// Suelo
+const sueloY = 225;
+
+// Estado del juego
+let juegoTerminado = false;
+let juegoGanado = false;
+
+// Teclas/controles
+let izquierda = false;
+let derecha = false;
+
+// Detectar colisiones
+function colisiona(r1, r2) {
+    return r1.x < r2.x + r2.ancho &&
+           r1.x + r1.ancho > r2.x &&
+           r1.y < r2.y + r2.alto &&
+           r1.y + r1.alto > r2.y;
+}
+
+// Actualizar juego
+function actualizar() {
+    if (juegoTerminado || juegoGanado) return;
+
+    // Movimiento horizontal
+    if (izquierda) jugador.velX = -velocidad;
+    else if (derecha) jugador.velX = velocidad;
+    else jugador.velX *= 0.7;
+
+    // Aplicar movimiento
+    jugador.x += jugador.velX;
+
+    // Limitar bordes
+    if (jugador.x < 0) jugador.x = 0;
+    if (jugador.x + jugador.ancho > canvas.width) jugador.x = canvas.width - jugador.ancho;
+
+    // Gravedad y salto
+    jugador.velY += gravedad;
+    jugador.y += jugador.velY;
+
+    // Colisión con suelo
+    if (jugador.y + jugador.alto > sueloY) {
+        jugador.y = sueloY - jugador.alto;
+        jugador.velY = 0;
+    }
+
+    // Colisión con enemigo
+    if (ncp.activo && colisiona(jugador, ncp)) {
+        juegoTerminado = true;
+        document.getElementById('mensaje').innerText = '💀 GAME OVER 💀';
+    }
+
+    // Colisión con meta
+    if (meta.activa && colisiona(jugador, meta)) {
+        juegoGanado = true;
+        document.getElementById('mensaje').innerText = '🏆 VICTORIA 🏆';
+    }
+
+    dibujar();
+    requestAnimationFrame(actualizar);
+}
+
+// Dibujar todo
+function dibujar() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Dibujar suelo (línea simple)
+    ctx.strokeStyle = '#0f0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, sueloY);
+    ctx.lineTo(canvas.width, sueloY);
+    ctx.stroke();
+
+    // Personaje (verde)
+    ctx.fillStyle = jugador.color;
+    ctx.fillRect(jugador.x, jugador.y, jugador.ancho, jugador.alto);
+    ctx.fillStyle = '#0f0';
+    ctx.font = '10px monospace';
+    ctx.fillText('S@MA', jugador.x, jugador.y - 5);
+
+    // Enemigo (rojo)
+    if (ncp.activo) {
+        ctx.fillStyle = ncp.color;
+        ctx.fillRect(ncp.x, ncp.y, ncp.ancho, ncp.alto);
+        ctx.fillStyle = '#f00';
+        ctx.fillText('NCP', ncp.x, ncp.y - 5);
+    }
+
+    // Meta (amarilla)
+    if (meta.activa) {
+        ctx.fillStyle = meta.color;
+        ctx.fillRect(meta.x, meta.y, meta.ancho, meta.alto);
+        ctx.fillStyle = '#ff0';
+        ctx.fillText('META', meta.x, meta.y - 5);
+    }
+
+    // Instrucciones si no ha empezado
+    if (!juegoTerminado && !juegoGanado && jugador.x < 10) {
+        ctx.fillStyle = '#0f0';
+        ctx.font = '12px monospace';
+        ctx.fillText('USA LOS BOTONES', 200, 100);
+    }
+}
+
+// Reiniciar juego
+function reiniciar() {
+    jugador.x = 50;
+    jugador.y = 200;
+    jugador.velX = 0;
+    jugador.velY = 0;
+    ncp.activo = true;
+    meta.activa = true;
+    juegoTerminado = false;
+    juegoGanado = false;
+    document.getElementById('mensaje').innerText = '';
+}
+
+// Controles táctiles
+document.getElementById('izq').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    izquierda = true;
+});
+document.getElementById('izq').addEventListener('mouseup', () => izquierda = false);
+document.getElementById('izq').addEventListener('mouseleave', () => izquierda = false);
+document.getElementById('izq').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    izquierda = true;
+});
+document.getElementById('izq').addEventListener('touchend', () => izquierda = false);
+
+document.getElementById('der').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    derecha = true;
+});
+document.getElementById('der').addEventListener('mouseup', () => derecha = false);
+document.getElementById('der').addEventListener('mouseleave', () => derecha = false);
+document.getElementById('der').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    derecha = true;
+});
+document.getElementById('der').addEventListener('touchend', () => derecha = false);
+
+document.getElementById('salto').addEventListener('click', () => {
+    if (jugador.y + jugador.alto >= sueloY - 1) {
+        jugador.velY = -10;
+    }
+});
+
+document.getElementById('reiniciar').addEventListener('click', reiniciar);
+
+// Teclado para PC
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        izquierda = true;
+    }
+    if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        derecha = true;
+    }
+    if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (jugador.y + jugador.alto >= sueloY - 1) {
+            jugador.velY = -10;
+        }
+    }
+    if (e.key === 'r') reiniciar();
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        izquierda = false;
+    }
+    if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        derecha = false;
+    }
+});
+
+// Evitar scroll en móvil
+window.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+// Iniciar juego
+reiniciar();
+actualizar();
+</script>
+</body>
+</html>
